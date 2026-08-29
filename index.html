@@ -3,143 +3,361 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Điều khiển ADAU1701 qua Web BLE</title>
+    <title>ADAU1701 DSP Controller</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
-        body { 
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-            text-align: center; 
-            background-color: #1e1e2e;
-            color: #cdd6f4;
-            padding: 50px; 
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f0f17;
+            color: #e0e0f0;
+            min-height: 100vh;
+            padding: 20px;
         }
-        .container {
-            background-color: #313244;
-            padding: 40px;
+
+        .app-header {
+            text-align: center;
+            padding: 24px 0 16px;
+        }
+        .app-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #7eb8ff, #b48aff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .app-header p { font-size: 13px; color: #6b6b88; margin-top: 4px; }
+
+        /* Nút kết nối */
+        #connectBtn {
+            display: block;
+            width: 100%;
+            max-width: 380px;
+            margin: 16px auto;
+            padding: 14px;
+            background: linear-gradient(135deg, #4a7dff, #7b3fff);
+            color: white;
+            border: none;
             border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            max-width: 400px;
-            margin: auto;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s;
         }
-        input[type=range] { 
-            width: 100%; 
-            margin: 20px 0;
-            accent-color: #89b4fa;
+        #connectBtn:hover { opacity: 0.88; transform: scale(1.01); }
+        #connectBtn.connected { background: linear-gradient(135deg, #26a96c, #1e7a50); }
+
+        #status {
+            text-align: center;
+            font-size: 13px;
+            color: #5a5a78;
+            margin-bottom: 20px;
         }
-        .btn-connect { 
-            background-color: #89b4fa; color: #1e1e2e;
-            border: none; border-radius: 8px;
-            padding: 12px 24px; font-size: 16px; font-weight: bold;
-            cursor: pointer; transition: 0.2s; width: 100%;
+        #status.ok { color: #4ade80; }
+        #status.err { color: #f87171; }
+
+        /* Cards */
+        .cards {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-width: 420px;
+            margin: 0 auto;
         }
-        .btn-connect:hover { background-color: #74c7ec; }
-        
-        #status { font-style: italic; color: #a6adc8; margin-top: 10px; }
-        .val-display { font-size: 24px; font-weight: bold; color: #f9e2af; margin-bottom: 20px;}
-        
-        /* Giao diện nút Toggle cho Loudness */
-        .toggle-btn {
-            background-color: #f38ba8; color: #1e1e2e;
-            border: none; border-radius: 8px;
-            padding: 15px 30px; font-size: 18px; font-weight: bold;
-            cursor: pointer; transition: 0.3s; width: 100%;
+
+        .card {
+            background: #1a1a2e;
+            border: 1px solid #2a2a42;
+            border-radius: 16px;
+            padding: 20px;
         }
-        .toggle-btn.active {
-            background-color: #a6e3a1; 
+        .card-title {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: #7b7baa;
+            margin-bottom: 14px;
+        }
+
+        /* Slider row */
+        .slider-row { margin-bottom: 8px; }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .slider-label span:first-child { color: #c0c0e0; }
+        .slider-label .val { color: #7eb8ff; font-weight: 600; }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #2e2e4a;
+            border-radius: 4px;
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px; height: 20px;
+            background: linear-gradient(135deg, #7eb8ff, #b48aff);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type=range]:disabled::-webkit-slider-thumb { background: #3a3a55; }
+        input[type=range]:disabled { opacity: 0.5; }
+
+        /* Toggle switch */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .toggle-row:last-child { margin-bottom: 0; }
+        .toggle-label { font-size: 13px; color: #c0c0e0; }
+
+        .toggle {
+            position: relative;
+            width: 50px; height: 26px;
+        }
+        .toggle input { display: none; }
+        .toggle-track {
+            position: absolute;
+            inset: 0;
+            background: #2e2e4a;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.25s;
+        }
+        .toggle input:checked + .toggle-track { background: linear-gradient(90deg, #4a7dff, #7b3fff); }
+        .toggle-track::after {
+            content: '';
+            position: absolute;
+            left: 3px; top: 3px;
+            width: 20px; height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.25s;
+        }
+        .toggle input:checked + .toggle-track::after { transform: translateX(24px); }
+        .toggle input:disabled + .toggle-track { opacity: 0.4; cursor: not-allowed; }
+
+        /* Footer hint */
+        .hint {
+            text-align: center;
+            font-size: 11px;
+            color: #3a3a58;
+            margin-top: 30px;
+            padding-bottom: 20px;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h2>Điều khiển DSP (BLE)</h2>
-        
-        <button id="connectBtn" class="btn-connect">Kết nối Bluetooth ESP32</button>
-        <p id="status">Chưa kết nối</p>
-        
-        <hr style="border:0; border-top:1px solid #45475a; margin: 30px 0;">
-        
-        <!-- Khối Volume -->
-        <label for="volumeSlider" style="display:block; text-align:left; font-weight:bold;">Âm lượng Tổng</label>
-        <input type="range" id="volumeSlider" min="0" max="100" value="50" disabled>
-        <div class="val-display" id="volValue">50%</div>
 
-        <!-- Nút Loudness -->
-        <label style="display:block; text-align:left; font-weight:bold; margin-bottom: 10px;">Hiệu ứng Loudness</label>
-        <button id="loudnessBtn" class="toggle-btn" disabled>LOUDNESS: TẮT</button>
+<div class="app-header">
+    <h1>DSP CONTROLLER</h1>
+    <p>ADAU1701 via Web Bluetooth (BLE)</p>
+</div>
+
+<button id="connectBtn">🔵 Kết nối Bluetooth ESP32</button>
+<p id="status">Chưa kết nối</p>
+
+<div class="cards">
+
+    <!-- VOLUME -->
+    <div class="card">
+        <div class="card-title">🔊 Âm lượng</div>
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>Volume Tổng</span>
+                <span class="val" id="vol-val">50%</span>
+            </div>
+            <input type="range" id="vol" min="0" max="100" value="50" disabled>
+        </div>
     </div>
 
-    <script>
-        const serviceUuid = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
-        const characteristicUuid = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
-        let bleCharacteristic;
-        let isLoudnessOn = false;
+    <!-- LOUDNESS -->
+    <div class="card">
+        <div class="card-title">🎵 Loudness</div>
+        <div class="toggle-row">
+            <span class="toggle-label">Bật/Tắt Loudness</span>
+            <label class="toggle">
+                <input type="checkbox" id="loudness" disabled>
+                <div class="toggle-track"></div>
+            </label>
+        </div>
+    </div>
 
-        document.getElementById('connectBtn').addEventListener('click', async () => {
-            try {
-                if (!navigator.bluetooth) {
-                    alert('Trình duyệt không hỗ trợ Web Bluetooth!'); return;
-                }
-                document.getElementById('status').innerText = 'Đang dò tìm...';
-                
-                const device = await navigator.bluetooth.requestDevice({
-                    filters: [{ name: 'ESP32_ADAU1701' }],
-                    optionalServices: [serviceUuid]
-                });
+    <!-- SUPERBASS -->
+    <div class="card">
+        <div class="card-title">🎸 SuperBass</div>
+        <div class="toggle-row" style="margin-bottom:14px;">
+            <span class="toggle-label">Bật/Tắt SuperBass</span>
+            <label class="toggle">
+                <input type="checkbox" id="superbass" disabled>
+                <div class="toggle-track"></div>
+            </label>
+        </div>
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>Độ mạnh (Strength)</span>
+                <span class="val" id="sb-strength-val">1.20</span>
+            </div>
+            <!-- Dải 0 → 200 = 0.0 → 2.0 -->
+            <input type="range" id="sb-strength" min="0" max="200" value="120" disabled>
+        </div>
+    </div>
 
-                device.addEventListener('gattserverdisconnected', () => {
-                    document.getElementById('status').innerText = 'Đã ngắt kết nối';
-                    document.getElementById('status').style.color = '#a6adc8';
-                    document.getElementById('volumeSlider').disabled = true;
-                    document.getElementById('loudnessBtn').disabled = true;
-                    document.getElementById('connectBtn').innerText = 'Kết nối lại';
-                });
+    <!-- BASS BOOST / GAIN -->
+    <div class="card">
+        <div class="card-title">🔉 Mức Khuếch đại Bass (Gain3)</div>
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>Bass Gain</span>
+                <span class="val" id="gain3-val">1.19</span>
+            </div>
+            <!-- Dải 0 → 400 = 0.0 → 4.0 (1.0 = 0dB) -->
+            <input type="range" id="gain3" min="0" max="400" value="119" disabled>
+        </div>
+    </div>
 
-                document.getElementById('status').innerText = 'Đang kết nối...';
-                const server = await device.gatt.connect();
-                const service = await server.getPrimaryService(serviceUuid);
-                bleCharacteristic = await service.getCharacteristic(characteristicUuid);
+    <!-- CROSSOVER -->
+    <div class="card">
+        <div class="card-title">✂️ Crossover 3-Way</div>
 
-                document.getElementById('status').innerText = 'Đã kết nối thành công!';
-                document.getElementById('status').style.color = '#a6e3a1';
-                document.getElementById('connectBtn').innerText = 'Đã kết nối ESP32';
-                
-                document.getElementById('volumeSlider').disabled = false;
-                document.getElementById('loudnessBtn').disabled = false;
-                
-            } catch (error) {
-                console.error(error);
-                document.getElementById('status').innerText = 'Lỗi kết nối hoặc đã hủy.';
-                document.getElementById('status').style.color = '#f38ba8';
-            }
-        });
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>Bass / Mid (điểm cắt thấp)</span>
+                <span class="val" id="xover-lo-val">600 Hz</span>
+            </div>
+            <!-- Dải 100 → 2000 Hz -->
+            <input type="range" id="xover-lo" min="100" max="2000" value="600" step="10" disabled>
+        </div>
 
-        document.getElementById('volumeSlider').addEventListener('input', async (event) => {
-            const val = event.target.value;
-            document.getElementById('volValue').innerText = val + '%';
-            
-            if (bleCharacteristic) {
-                const floatVal = (val / 100).toFixed(2);
-                const cmdString = "V" + floatVal; 
-                let encoder = new TextEncoder();
-                await bleCharacteristic.writeValue(encoder.encode(cmdString));
-            }
-        });
+        <div class="slider-row" style="margin-top:10px;">
+            <div class="slider-label">
+                <span>Mid / High (điểm cắt cao)</span>
+                <span class="val" id="xover-hi-val">5000 Hz</span>
+            </div>
+            <!-- Dải 1000 → 10000 Hz -->
+            <input type="range" id="xover-hi" min="1000" max="10000" value="5000" step="50" disabled>
+        </div>
+    </div>
 
-        document.getElementById('loudnessBtn').addEventListener('click', async () => {
-            if (!bleCharacteristic) return;
-            
-            isLoudnessOn = !isLoudnessOn; 
-            const btn = document.getElementById('loudnessBtn');
-            
-            if (isLoudnessOn) {
-                btn.classList.add('active');
-                btn.innerText = 'LOUDNESS: BẬT';
-                await bleCharacteristic.writeValue(new TextEncoder().encode("L1"));
-            } else {
-                btn.classList.remove('active');
-                btn.innerText = 'LOUDNESS: TẮT';
-                await bleCharacteristic.writeValue(new TextEncoder().encode("L0"));
-            }
-        });
-    </script>
+</div>
+
+<p class="hint">Yêu cầu trình duyệt Chrome / Edge trên HTTPS hoặc Localhost</p>
+
+<script>
+    const SERVICE_UUID        = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+    const CHARACTERISTIC_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+
+    let bleChar = null;
+    const enc = new TextEncoder();
+
+    async function sendCmd(str) {
+        if (!bleChar) return;
+        try { await bleChar.writeValue(enc.encode(str)); }
+        catch(e) { console.error('BLE write error:', e); }
+    }
+
+    // === Kết nối BLE ===
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+        if (!navigator.bluetooth) {
+            alert('Trình duyệt không hỗ trợ Web Bluetooth!\nVui lòng dùng Chrome / Edge.');
+            return;
+        }
+        setStatus('Đang tìm kiếm ESP32_ADAU1701...', '');
+        try {
+            const device = await navigator.bluetooth.requestDevice({
+                filters: [{ name: 'ESP32_ADAU1701' }],
+                optionalServices: [SERVICE_UUID]
+            });
+            device.addEventListener('gattserverdisconnected', onDisconnect);
+            setStatus('Đang kết nối...', '');
+            const server  = await device.gatt.connect();
+            const service = await server.getPrimaryService(SERVICE_UUID);
+            bleChar        = await service.getCharacteristic(CHARACTERISTIC_UUID);
+            onConnect();
+        } catch (e) {
+            setStatus('Lỗi: ' + e.message, 'err');
+        }
+    });
+
+    function onConnect() {
+        setStatus('✅ Đã kết nối ESP32_ADAU1701', 'ok');
+        document.getElementById('connectBtn').textContent = '✔ Đã kết nối';
+        document.getElementById('connectBtn').classList.add('connected');
+        // Mở khoá tất cả điều khiển
+        document.querySelectorAll('input').forEach(el => el.disabled = false);
+    }
+
+    function onDisconnect() {
+        bleChar = null;
+        setStatus('Đã ngắt kết nối', 'err');
+        document.getElementById('connectBtn').textContent = '🔵 Kết nối lại';
+        document.getElementById('connectBtn').classList.remove('connected');
+        document.querySelectorAll('input').forEach(el => el.disabled = true);
+    }
+
+    function setStatus(msg, cls) {
+        const el = document.getElementById('status');
+        el.textContent = msg;
+        el.className = cls;
+    }
+
+    // === VOLUME ===
+    document.getElementById('vol').addEventListener('input', e => {
+        const pct = e.target.value;
+        document.getElementById('vol-val').textContent = pct + '%';
+        sendCmd('V' + (pct / 100).toFixed(2));
+    });
+
+    // === LOUDNESS toggle ===
+    document.getElementById('loudness').addEventListener('change', e => {
+        sendCmd('L' + (e.target.checked ? '1' : '0'));
+    });
+
+    // === SUPERBASS toggle ===
+    document.getElementById('superbass').addEventListener('change', e => {
+        sendCmd('S' + (e.target.checked ? '1' : '0'));
+    });
+
+    // === SUPERBASS Strength slider ===
+    document.getElementById('sb-strength').addEventListener('input', e => {
+        const v = (e.target.value / 100).toFixed(2);
+        document.getElementById('sb-strength-val').textContent = v;
+        sendCmd('P' + v);
+    });
+
+    // === GAIN3 slider ===
+    document.getElementById('gain3').addEventListener('input', e => {
+        const v = (e.target.value / 100).toFixed(2);
+        document.getElementById('gain3-val').textContent = v;
+        sendCmd('G' + v);
+    });
+
+    // === CROSSOVER Bass/Mid slider ===
+    document.getElementById('xover-lo').addEventListener('input', e => {
+        const hz = parseInt(e.target.value);
+        document.getElementById('xover-lo-val').textContent = hz + ' Hz';
+        sendCmd('C' + hz);
+    });
+
+    // === CROSSOVER Mid/High slider ===
+    document.getElementById('xover-hi').addEventListener('input', e => {
+        const hz = parseInt(e.target.value);
+        document.getElementById('xover-hi-val').textContent = hz + ' Hz';
+        sendCmd('H' + hz);
+    });
+</script>
 </body>
 </html>
