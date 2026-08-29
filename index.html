@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Điều khiển ADAU1701 qua Web BLE</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            text-align: center; 
+            background-color: #1e1e2e;
+            color: #cdd6f4;
+            padding: 50px; 
+        }
+        .container {
+            background-color: #313244;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 400px;
+            margin: auto;
+        }
+        input[type=range] { 
+            width: 100%; 
+            margin: 20px 0;
+            accent-color: #89b4fa;
+        }
+        .btn-connect { 
+            background-color: #89b4fa; color: #1e1e2e;
+            border: none; border-radius: 8px;
+            padding: 12px 24px; font-size: 16px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; width: 100%;
+        }
+        .btn-connect:hover { background-color: #74c7ec; }
+        
+        #status { font-style: italic; color: #a6adc8; margin-top: 10px; }
+        .val-display { font-size: 24px; font-weight: bold; color: #f9e2af; margin-bottom: 20px;}
+        
+        /* Giao diện nút Toggle cho Loudness */
+        .toggle-btn {
+            background-color: #f38ba8; color: #1e1e2e;
+            border: none; border-radius: 8px;
+            padding: 15px 30px; font-size: 18px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; width: 100%;
+        }
+        .toggle-btn.active {
+            background-color: #a6e3a1; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Điều khiển DSP (BLE)</h2>
+        
+        <button id="connectBtn" class="btn-connect">Kết nối Bluetooth ESP32</button>
+        <p id="status">Chưa kết nối</p>
+        
+        <hr style="border:0; border-top:1px solid #45475a; margin: 30px 0;">
+        
+        <!-- Khối Volume -->
+        <label for="volumeSlider" style="display:block; text-align:left; font-weight:bold;">Âm lượng Tổng</label>
+        <input type="range" id="volumeSlider" min="0" max="100" value="50" disabled>
+        <div class="val-display" id="volValue">50%</div>
+
+        <!-- Nút Loudness -->
+        <label style="display:block; text-align:left; font-weight:bold; margin-bottom: 10px;">Hiệu ứng Loudness</label>
+        <button id="loudnessBtn" class="toggle-btn" disabled>LOUDNESS: TẮT</button>
+    </div>
+
+    <script>
+        const serviceUuid = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+        const characteristicUuid = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+        let bleCharacteristic;
+        let isLoudnessOn = false;
+
+        document.getElementById('connectBtn').addEventListener('click', async () => {
+            try {
+                if (!navigator.bluetooth) {
+                    alert('Trình duyệt không hỗ trợ Web Bluetooth!'); return;
+                }
+                document.getElementById('status').innerText = 'Đang dò tìm...';
+                
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'ESP32_ADAU1701' }],
+                    optionalServices: [serviceUuid]
+                });
+
+                device.addEventListener('gattserverdisconnected', () => {
+                    document.getElementById('status').innerText = 'Đã ngắt kết nối';
+                    document.getElementById('status').style.color = '#a6adc8';
+                    document.getElementById('volumeSlider').disabled = true;
+                    document.getElementById('loudnessBtn').disabled = true;
+                    document.getElementById('connectBtn').innerText = 'Kết nối lại';
+                });
+
+                document.getElementById('status').innerText = 'Đang kết nối...';
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(serviceUuid);
+                bleCharacteristic = await service.getCharacteristic(characteristicUuid);
+
+                document.getElementById('status').innerText = 'Đã kết nối thành công!';
+                document.getElementById('status').style.color = '#a6e3a1';
+                document.getElementById('connectBtn').innerText = 'Đã kết nối ESP32';
+                
+                document.getElementById('volumeSlider').disabled = false;
+                document.getElementById('loudnessBtn').disabled = false;
+                
+            } catch (error) {
+                console.error(error);
+                document.getElementById('status').innerText = 'Lỗi kết nối hoặc đã hủy.';
+                document.getElementById('status').style.color = '#f38ba8';
+            }
+        });
+
+        document.getElementById('volumeSlider').addEventListener('input', async (event) => {
+            const val = event.target.value;
+            document.getElementById('volValue').innerText = val + '%';
+            
+            if (bleCharacteristic) {
+                const floatVal = (val / 100).toFixed(2);
+                const cmdString = "V" + floatVal; 
+                let encoder = new TextEncoder();
+                await bleCharacteristic.writeValue(encoder.encode(cmdString));
+            }
+        });
+
+        document.getElementById('loudnessBtn').addEventListener('click', async () => {
+            if (!bleCharacteristic) return;
+            
+            isLoudnessOn = !isLoudnessOn; 
+            const btn = document.getElementById('loudnessBtn');
+            
+            if (isLoudnessOn) {
+                btn.classList.add('active');
+                btn.innerText = 'LOUDNESS: BẬT';
+                await bleCharacteristic.writeValue(new TextEncoder().encode("L1"));
+            } else {
+                btn.classList.remove('active');
+                btn.innerText = 'LOUDNESS: TẮT';
+                await bleCharacteristic.writeValue(new TextEncoder().encode("L0"));
+            }
+        });
+    </script>
+</body>
+</html>
