@@ -172,17 +172,6 @@
 
 <div class="cards">
 
-    <!-- VOLUME -->
-    <div class="card">
-        <div class="card-title">🔊 Âm lượng</div>
-        <div class="slider-row">
-            <div class="slider-label">
-                <span>Volume Tổng</span>
-                <span class="val" id="vol-val">50%</span>
-            </div>
-            <input type="range" id="vol" min="0" max="100" value="50" disabled>
-        </div>
-    </div>
 
     <!-- LOUDNESS -->
     <div class="card">
@@ -196,25 +185,6 @@
         </div>
     </div>
 
-    <!-- SUPERBASS -->
-    <div class="card">
-        <div class="card-title">🎸 SuperBass</div>
-        <div class="toggle-row" style="margin-bottom:14px;">
-            <span class="toggle-label">Bật/Tắt SuperBass</span>
-            <label class="toggle">
-                <input type="checkbox" id="superbass" disabled>
-                <div class="toggle-track"></div>
-            </label>
-        </div>
-        <div class="slider-row">
-            <div class="slider-label">
-                <span>Độ mạnh (Strength)</span>
-                <span class="val" id="sb-strength-val">1.20</span>
-            </div>
-            <!-- Dải 0 → 200 = 0.0 → 2.0 -->
-            <input type="range" id="sb-strength" min="0" max="200" value="120" disabled>
-        </div>
-    </div>
 
     <!-- BASS BOOST / GAIN -->
     <div class="card">
@@ -303,29 +273,12 @@
         el.className = cls;
     }
 
-    // === VOLUME ===
-    document.getElementById('vol').addEventListener('input', e => {
-        const pct = e.target.value;
-        document.getElementById('vol-val').textContent = pct + '%';
-        sendCmd('V' + (pct / 100).toFixed(2));
-    });
 
     // === LOUDNESS toggle ===
     document.getElementById('loudness').addEventListener('change', e => {
         sendCmd('L' + (e.target.checked ? '1' : '0'));
     });
 
-    // === SUPERBASS toggle ===
-    document.getElementById('superbass').addEventListener('change', e => {
-        sendCmd('S' + (e.target.checked ? '1' : '0'));
-    });
-
-    // === SUPERBASS Strength slider ===
-    document.getElementById('sb-strength').addEventListener('input', e => {
-        const v = (e.target.value / 100).toFixed(2);
-        document.getElementById('sb-strength-val').textContent = v;
-        sendCmd('P' + v);
-    });
 
     // === GAIN3 slider ===
     document.getElementById('gain3').addEventListener('input', e => {
