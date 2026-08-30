@@ -202,9 +202,12 @@
     <!-- TIMER -->
     <div class="card">
         <div class="card-title">⏱️ Hẹn giờ tắt (Sleep Timer)</div>
-        <div style="text-align: center; margin-top: 10px;">
-            <button id="timer10Btn" style="padding: 10px 20px; background: #4a7dff; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;" disabled>Bật hẹn giờ 10 phút</button>
-            <button id="timerCancelBtn" style="padding: 10px 20px; background: #e04a4a; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; margin-left: 10px;" disabled>Hủy</button>
+        <p id="timerStatus" style="text-align:center; font-size:13px; color:#7eb8ff; min-height:18px; margin-bottom:12px;"></p>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <button id="timer15Btn" style="padding: 12px 8px; background: #1e3a6e; color: white; border: 1px solid #4a7dff; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;" disabled>15 Phút</button>
+            <button id="timer30Btn" style="padding: 12px 8px; background: #1e3a6e; color: white; border: 1px solid #4a7dff; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;" disabled>30 Phút</button>
+            <button id="timer60Btn" style="padding: 12px 8px; background: #1e3a6e; color: white; border: 1px solid #4a7dff; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;" disabled>60 Phút</button>
+            <button id="timerCancelBtn" style="padding: 12px 8px; background: #3d1c1c; color: white; border: 1px solid #e04a4a; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;" disabled>Hủy Hẹn Giờ</button>
         </div>
     </div>
 
@@ -288,14 +291,36 @@
     });
 
     // === SLEEP TIMER ===
-    document.getElementById('timer10Btn').addEventListener('click', () => {
-        sendCmd('T10');
-        alert('Đã gửi lệnh hẹn giờ tắt sau 10 phút');
-    });
+    let timerCountdown = null;
+    
+    function setTimer(minutes) {
+      sendCmd('T' + minutes);
+      clearInterval(timerCountdown);
+      let secsLeft = minutes * 60;
+      const statusEl = document.getElementById('timerStatus');
+      statusEl.textContent = `Hẹn giờ: ${minutes} phút (sẽ tắt sau ${minutes}:00)`;
+      timerCountdown = setInterval(() => {
+        secsLeft--;
+        if (secsLeft <= 0) {
+          clearInterval(timerCountdown);
+          statusEl.textContent = '? Hế giờ — Hệ thống đang tắt...';
+          return;
+        }
+        const m = String(Math.floor(secsLeft / 60)).padStart(2,'0');
+        const s = String(secsLeft % 60).padStart(2,'0');
+        statusEl.textContent = `⏳ Tắt sau: ${m}:${s}`;
+      }, 1000);
+    }
+
+    document.getElementById('timer15Btn').addEventListener('click', () => setTimer(15));
+    document.getElementById('timer30Btn').addEventListener('click', () => setTimer(30));
+    document.getElementById('timer60Btn').addEventListener('click', () => setTimer(60));
 
     document.getElementById('timerCancelBtn').addEventListener('click', () => {
         sendCmd('T0');
-        alert('Đã gửi lệnh hủy hẹn giờ');
+        clearInterval(timerCountdown);
+        document.getElementById('timerStatus').textContent = '✅ Đã hủy hẹn giờ';
+        setTimeout(() => { document.getElementById('timerStatus').textContent = ''; }, 3000);
     });
 </script>
 </body>
